@@ -54,6 +54,27 @@ export const saveLandscapeData = async (data: LandscapeData) => {
     const dataToSave = JSON.parse(JSON.stringify(cleanData));
     const imagePromises: Promise<any>[] = [];
 
+    // Offload C4 diagram JSON to keep main document well below 1MB limit
+    if (
+      dataToSave.settings?.e2eDiagramJson &&
+      dataToSave.settings.e2eDiagramJson !== "" &&
+      !dataToSave.settings.e2eDiagramJson.startsWith("ref:")
+    ) {
+      const jsonDocRef = doc(db, "landscape_images", "e2e_c4_json");
+      const isNewJson = lastSavedImages["e2e_c4_json"] !== dataToSave.settings.e2eDiagramJson;
+
+      if (isNewJson) {
+        imagePromises.push(
+          setDoc(jsonDocRef, {
+            content: dataToSave.settings.e2eDiagramJson,
+          }).then(() => {
+            lastSavedImages["e2e_c4_json"] = dataToSave.settings.e2eDiagramJson;
+          }).catch((e) => console.error("[Firebase] Failed to save C4 diagram JSON:", e))
+        );
+      }
+      dataToSave.settings.e2eDiagramJson = "ref:e2e_c4_json";
+    }
+
     // Separate main E2E design image to keep document sizing well below 1MB limit
     if (
       dataToSave.settings?.e2eImageUrl &&
@@ -202,6 +223,25 @@ export const fetchImageByRef = async (refId: string): Promise<string | null> => 
     return "";
   } catch (error) {
     console.error(`Failed to fetch image for refId ${refId}:`, error);
+    return null;
+  }
+};
+
+export const fetchC4DiagramJson = async (): Promise<string | null> => {
+  if (lastSavedImages["e2e_c4_json"]) {
+    return lastSavedImages["e2e_c4_json"];
+  }
+  const docRef = doc(db, "landscape_images", "e2e_c4_json");
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const content = snap.data().content || "";
+      lastSavedImages["e2e_c4_json"] = content;
+      return content;
+    }
+    return null;
+  } catch (error) {
+    console.error("Failed to fetch C4 diagram JSON:", error);
     return null;
   }
 };

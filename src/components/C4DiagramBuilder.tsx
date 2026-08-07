@@ -61,6 +61,8 @@ export interface C4Block {
   borderThickness?: string;
   icon?: string;
   tags?: string[];
+  collapsedWidth?: number;
+  collapsedHeight?: number;
 }
 
 export interface C4Connection {
@@ -515,7 +517,7 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
     if (isDrawingRect && previewRect) {
       if (previewRect.w >= 15 && previewRect.h >= 15) {
         const parentId = getEnclosingExpandedBlock(previewRect);
-        
+
         let newType = "system";
         let color = "indigo";
         if (parentId) {
@@ -527,7 +529,12 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
              else { newType = "class"; color = "slate"; }
            }
         }
-        
+
+        // Layer 1 blocks (no parent) start collapsed at a compact card size
+        const isL1 = !parentId;
+        const blockWidth = isL1 ? 200 : previewRect.w;
+        const blockHeight = isL1 ? 56 : previewRect.h;
+
         setBlockForm({
           id: `b_${Date.now()}`,
           parentId,
@@ -537,8 +544,10 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
           color,
           x: previewRect.x,
           y: previewRect.y,
-          width: previewRect.w,
-          height: previewRect.h,
+          width: blockWidth,
+          height: blockHeight,
+          collapsedWidth: blockWidth,
+          collapsedHeight: blockHeight,
           technology: ""
         });
         setShowBlockModal(true);
@@ -595,7 +604,73 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
     setResizeStart({ w: block.width, h: block.height, mx: coords.x, my: coords.y });
   };
 
+  const expandToFitChildren = useCallback((blockId: string) => {
+    setBlocks(prev => {
+      const block = prev.find(b => b.id === blockId);
+      if (!block) return prev;
+
+      const children = prev.filter(b => b.parentId === blockId);
+      if (children.length === 0) {
+        // No children: expand to a reasonable empty-container size
+        const defaultW = Math.max(block.width, 360);
+        const defaultH = Math.max(block.height, 220);
+        return prev.map(b => b.id === blockId ? { ...b, width: defaultW, height: defaultH } : b);
+      }
+
+      const PADDING = 20;
+      const HEADER = 42;
+
+      const minChildX = Math.min(...children.map(c => c.x));
+      const minChildY = Math.min(...children.map(c => c.y));
+      const maxChildX = Math.max(...children.map(c => c.x + c.width));
+      const maxChildY = Math.max(...children.map(c => c.y + c.height));
+
+      // Where the inner content area of the block starts
+      const innerLeft = block.x + PADDING;
+      const innerTop = block.y + HEADER;
+
+      // How much to shift children so they're inside the parent
+      const offsetX = minChildX < innerLeft ? innerLeft - minChildX : 0;
+      const offsetY = minChildY < innerTop ? innerTop - minChildY : 0;
+
+      // Required parent size to contain all (possibly shifted) children
+      const newWidth = Math.max(block.width, maxChildX + offsetX - block.x + PADDING);
+      const newHeight = Math.max(block.height, maxChildY + offsetY - block.y + PADDING);
+
+      // Collect all descendants recursively so they all shift together
+      const getDesc = (pId: string): string[] => {
+        const ch = prev.filter(b => b.parentId === pId).map(b => b.id);
+        return [...ch, ...ch.flatMap(cId => getDesc(cId))];
+      };
+      const allDescendants = new Set(getDesc(blockId));
+
+      return prev.map(b => {
+        if (b.id === blockId) return { ...b, width: newWidth, height: newHeight };
+        if (allDescendants.has(b.id) && (offsetX > 0 || offsetY > 0)) {
+          return { ...b, x: b.x + offsetX, y: b.y + offsetY };
+        }
+        return b;
+      });
+    });
+  }, []);
+
   const toggleExpand = (blockId: string) => {
+    const isCurrentlyExpanded = expandedBlocks.has(blockId);
+
+    if (!isCurrentlyExpanded) {
+      // Expanding: auto-resize parent to fit children
+      expandToFitChildren(blockId);
+    } else {
+      // Collapsing: restore the stored collapsed size
+      setBlocks(prev => {
+        const block = prev.find(b => b.id === blockId);
+        if (!block) return prev;
+        const w = block.collapsedWidth ?? (!block.parentId ? 200 : 160);
+        const h = block.collapsedHeight ?? 56;
+        return prev.map(b => b.id === blockId ? { ...b, width: w, height: h } : b);
+      });
+    }
+
     setExpandedBlocks(prev => {
       const next = new Set(prev);
       if (next.has(blockId)) next.delete(blockId);
@@ -733,7 +808,7 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
   };
 
   const exportState = () => {
-    const jsonState = JSON.stringify({ blocks, connections }, null, 2);
+    const jsonState = JSON.stringify({ blocks, connections });
     let mermaid = "graph TD\n";
     blocks.forEach(b => {
        mermaid += `  ${b.id}["${b.name}"]\n`;

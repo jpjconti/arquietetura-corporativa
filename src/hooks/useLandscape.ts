@@ -6,7 +6,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { LandscapeData, Tool, Category, Group, LandscapeSettings, Tag, UseCase } from '../types';
 import { initialData } from '../data/initialData';
-import { fetchLandscapeData, saveLandscapeData, fetchImageByRef } from '../services/firebase';
+import { fetchLandscapeData, saveLandscapeData, fetchImageByRef, fetchC4DiagramJson } from '../services/firebase';
 
 export function useLandscape() {
   const [data, setData] = useState<LandscapeData>(initialData);
@@ -27,6 +27,14 @@ export function useLandscape() {
           updated = {
             ...updated,
             settings: { ...updated.settings, e2eImageUrl: dataUrl }
+          };
+          changed = true;
+        }
+      } else if (refId === 'e2e_c4_json') {
+        if (updated.settings.e2eDiagramJson !== dataUrl) {
+          updated = {
+            ...updated,
+            settings: { ...updated.settings, e2eDiagramJson: dataUrl }
           };
           changed = true;
         }
@@ -147,6 +155,20 @@ export function useLandscape() {
       });
     }
   }, [isLoaded, data.settings?.e2eImageUrl]);
+
+  // Lazily fetch C4 diagram JSON when stored as a Firestore reference
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (data.settings?.e2eDiagramJson === "ref:e2e_c4_json") {
+      console.log("[LazyLoad] C4 diagram JSON reference detected. Loading from Firestore...");
+      fetchC4DiagramJson().then((content) => {
+        if (content) {
+          console.log("[LazyLoad] C4 diagram JSON loaded successfully.");
+          setImageUrlInState("e2e_c4_json", content);
+        }
+      });
+    }
+  }, [isLoaded, data.settings?.e2eDiagramJson]);
 
   const setImageUrlInState = (refId: string, dataUrl: string) => {
     setImageDataUrl(refId, dataUrl);

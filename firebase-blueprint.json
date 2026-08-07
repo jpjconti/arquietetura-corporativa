@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "Group": {
+      "title": "Group",
+      "description": "A group of categories in the landscape",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "size": { "type": "number", "enum": [1, 2, 3] }
+      },
+      "required": ["id", "title"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "A category of tools in a group",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "groupId": { "type": "string" },
+        "size": { "type": "number", "enum": [1, 2, 3] }
+      },
+      "required": ["id", "title", "groupId"]
+    },
+    "Tool": {
+      "title": "Tool",
+      "description": "A tool in a category",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "website": { "type": "string" },
+        "description": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "tagIds": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "name", "categoryId"]
+    },
+    "Tag": {
+      "title": "Tag",
+      "description": "A tag used to classify tools",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "color": { "type": "string" }
+      },
+      "required": ["id", "name", "color"]
+    },
+    "Settings": {
+      "title": "Landscape Settings",
+      "description": "Global settings for the landscape project",
+      "type": "object",
+      "properties": {
+        "projectName": { "type": "string" },
+        "projectDescription": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "LandscapeState": {
+      "title": "Landscape State",
+      "description": "The complete state of the landscape in a single document (for simplicity)",
+      "type": "object",
+      "properties": {
+        "settings": { "$ref": "#/entities/Settings" },
+        "groups": { "type": "array", "items": { "$ref": "#/entities/Group" } },
+        "categories": { "type": "array", "items": { "$ref": "#/entities/Category" } },
+        "tools": { "type": "array", "items": { "$ref": "#/entities/Tool" } },
+        "tags": { "type": "array", "items": { "$ref": "#/entities/Tag" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "LandscapeImage": {
+      "title": "Landscape Image",
+      "description": "Offloaded diagram image data to stay under Firestore document size limits",
+      "type": "object",
+      "properties": {
+        "dataUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dataUrl"]
+    }
+  },
+  "firestore": {
+    "landscapes/default": {
+      "schema": "LandscapeState",
+      "description": "The default landscape project state"
+    },
+    "landscape_images/{imageId}": {
+      "schema": "LandscapeImage",
+      "description": "Targeted binary storage for heavy Base64 diagrams and images"
+    }
+  }
+}

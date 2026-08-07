@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Validation helper for the entire state
+    function isValidLandscape(data) {
+      return data.keys().hasAll(['settings', 'groups', 'categories', 'tools', 'tags'])
+        && data.settings is map
+        && data.groups is list
+        && data.categories is list
+        && data.tools is list
+        && data.tags is list;
+    }
+
+    // Since this is a public dashboard but managed, we'll allow public reads 
+    // but restricted writes. In this app, there's no auth system for regular users, 
+    // but the user wants it to be persistent. 
+    // I will allow read/write for now given the prompt doesn't specify auth, 
+    // but I'll add a check if they are "admin" if we had auth.
+    // For now, let's allow all signed-in users (Google Login) to manage the default one,
+    // or just allow everyone if they didn't ask for auth.
+    // The user's metadata mentions "jpjconti@gmail.com".
+    
+    match /landscapes/default {
+      // Allow public read and write for simple persistence across devices
+      allow get: if true;
+      allow write: if isValidLandscape(request.resource.data);
+    }
+
+    match /landscape_images/{imageId} {
+      // Allow read/write access to stored image segments
+      allow get: if true;
+      allow write: if imageId is string 
+        && request.resource.data.keys().hasAll(['dataUrl']) 
+        && request.resource.data.dataUrl is string;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "arquitetura_referencia_redes",
+  "description": "A fully customizable landscape portal inspired by CNCF, now with persistent server-side storage for data survival across different computers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

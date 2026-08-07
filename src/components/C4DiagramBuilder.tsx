@@ -312,6 +312,8 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
 }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  // Stores pre-expansion positions of pushed siblings keyed by expanding block id
+  const expansionSnapshotsRef = useRef<Map<string, Map<string, { x: number; y: number }>>>(new Map());
   const [zoom, setZoom] = useState(1);
   const [activeTool, setActiveTool] = useState<"select" | "rectangle" | "brush" | "eraser">("select");
   const [blocks, setBlocks] = useState<C4Block[]>([]);
@@ -608,45 +610,11 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
     const isCurrentlyExpanded = expandedBlocks.has(blockId);
 
     setBlocks(prev => {
-      // Working mutable copy — reassigned via map throughout
       let blocks = prev.map(b => ({ ...b }));
 
-      // All descendant ids of a given parent
       const getAllDesc = (pId: string): string[] => {
         const ch = blocks.filter(b => b.parentId === pId).map(b => b.id);
         return [...ch, ...ch.flatMap(cId => getAllDesc(cId))];
-      };
-
-      // Push or pull same-level siblings based on a growth delta and a fixed reference center
-      const shiftSiblings = (pivotId: string, pivotParentId: string | undefined, deltaW: number, deltaH: number, refCx: number, refCy: number) => {
-        const desc = new Set(getAllDesc(pivotId));
-        blocks = blocks.map(b => {
-          if (b.id === pivotId || b.parentId !== pivotParentId || desc.has(b.id)) return b;
-          const cx = b.x + b.width / 2;
-          const cy = b.y + b.height / 2;
-          const dx = cx > refCx ? deltaW : 0;
-          const dy = cy > refCy ? deltaH : 0;
-          return dx === 0 && dy === 0 ? b : { ...b, x: b.x + dx, y: b.y + dy };
-        });
-      };
-
-      // Grow a parent block to contain all its current children; returns the delta applied
-      const fitParentToChildren = (parentId: string): { dw: number; dh: number } => {
-        const parent = blocks.find(b => b.id === parentId);
-        if (!parent) return { dw: 0, dh: 0 };
-        const children = blocks.filter(b => b.parentId === parentId);
-        if (children.length === 0) return { dw: 0, dh: 0 };
-        const PADDING = 20;
-        const maxCX = Math.max(...children.map(c => c.x + c.width));
-        const maxCY = Math.max(...children.map(c => c.y + c.height));
-        const newW = Math.max(parent.width, maxCX - parent.x + PADDING);
-        const newH = Math.max(parent.height, maxCY - parent.y + PADDING);
-        const dw = newW - parent.width;
-        const dh = newH - parent.height;
-        if (dw !== 0 || dh !== 0) {
-          blocks = blocks.map(b => b.id === parentId ? { ...b, width: newW, height: newH } : b);
-        }
-        return { dw, dh };
       };
 
       const block = blocks.find(b => b.id === blockId);
@@ -654,13 +622,12 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
 
       const collapsedW = block.collapsedWidth ?? (!block.parentId ? 200 : 160);
       const collapsedH = block.collapsedHeight ?? 56;
-      // Collapsed center is the fixed pivot for push/pull — same reference on expand AND collapse
       const refCx = block.x + collapsedW / 2;
       const refCy = block.y + collapsedH / 2;
 
       if (!isCurrentlyExpanded) {
         // ── EXPANDING ──
-        const PADDING = 20, HEADER = 42;
+        const PADDING = 20, HEADER = 42, GAP = 16;
         const children = blocks.filter(b => b.parentId === blockId);
         let newW = block.width, newH = block.height;
         let offX = 0, offY = 0;
@@ -672,67 +639,102 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
           const maxCY = Math.max(...children.map(c => c.y + c.height));
           offX = minCX < block.x + PADDING ? block.x + PADDING - minCX : 0;
           offY = minCY < block.y + HEADER ? block.y + HEADER - minCY : 0;
-          newW = Math.max(block.width, maxCX + offX - block.x + PADDING);
-          newH = Math.max(block.height, maxCY + offY - block.y + PADDING);
+          newW = Math.max(collapsedW, maxCX + offX - block.x + PADDING);
+          newH = Math.max(collapsedH, maxCY + offY - block.y + PADDING);
         } else {
-          newW = Math.max(block.width, 360);
-          newH = Math.max(block.height, 220);
+          newW = Math.max(collapsedW, 360);
+          newH = Math.max(collapsedH, 220);
         }
 
-        const deltaW = newW - block.width;
-        const deltaH = newH - block.height;
+        const expRight = block.x + newW;
+        const expBottom = block.y + newH;
         const allDesc = new Set(getAllDesc(blockId));
 
-        // 1. Resize the expanding block; shift its descendants inside it
+        // 1. Resize block; move children inside if needed
         blocks = blocks.map(b => {
           if (b.id === blockId) return { ...b, width: newW, height: newH };
           if (allDesc.has(b.id) && (offX > 0 || offY > 0)) return { ...b, x: b.x + offX, y: b.y + offY };
           return b;
         });
 
-        // 2. Push same-level siblings to make room
-        shiftSiblings(blockId, block.parentId, deltaW, deltaH, refCx, refCy);
+        // 2. Push siblings enough to guarantee no overlap with the expanded block
+        const snapshot = new Map<string, { x: number; y: number }>();
+        blocks = blocks.map(b => {
+          if (b.id === blockId || b.parentId !== block.parentId || allDesc.has(b.id)) return b;
+          const cx = b.x + b.width / 2;
+          const cy = b.y + b.height / 2;
+          const dx = cx > refCx ? Math.max(0, expRight + GAP - b.x) : 0;
+          const dy = cy > refCy ? Math.max(0, expBottom + GAP - b.y) : 0;
+          if (dx === 0 && dy === 0) return b;
+          snapshot.set(b.id, { x: b.x, y: b.y });
+          return { ...b, x: b.x + dx, y: b.y + dy };
+        });
+        expansionSnapshotsRef.current.set(blockId, snapshot);
 
-        // 3. Propagate up: grow parent if it no longer contains all children
+        // 3. Propagate up: grow parent if children no longer fit
         if (block.parentId) {
-          const { dw, dh } = fitParentToChildren(block.parentId);
-          if (dw > 0 || dh > 0) {
-            const parent = blocks.find(b => b.id === block.parentId)!;
-            const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
-            const pCH = parent.collapsedHeight ?? 56;
-            shiftSiblings(parent.id, parent.parentId, dw, dh, parent.x + pCW / 2, parent.y + pCH / 2);
+          const parent = blocks.find(b => b.id === block.parentId);
+          if (parent) {
+            const parChildren = blocks.filter(b => b.parentId === block.parentId);
+            const maxCX = Math.max(...parChildren.map(c => c.x + c.width));
+            const maxCY = Math.max(...parChildren.map(c => c.y + c.height));
+            const newPW = Math.max(parent.width, maxCX - parent.x + PADDING);
+            const newPH = Math.max(parent.height, maxCY - parent.y + PADDING);
+            if (newPW > parent.width || newPH > parent.height) {
+              const pExpRight = parent.x + newPW;
+              const pExpBottom = parent.y + newPH;
+              const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
+              const pCH = parent.collapsedHeight ?? 56;
+              const pRefCx = parent.x + pCW / 2;
+              const pRefCy = parent.y + pCH / 2;
+              const pSnap = expansionSnapshotsRef.current.get(parent.id) ?? new Map<string, { x: number; y: number }>();
+              blocks = blocks.map(b => {
+                if (b.id === parent.id) return { ...b, width: newPW, height: newPH };
+                if (b.parentId !== parent.parentId || b.id === parent.id) return b;
+                const cx = b.x + b.width / 2;
+                const cy = b.y + b.height / 2;
+                const dx = cx > pRefCx ? Math.max(0, pExpRight + GAP - b.x) : 0;
+                const dy = cy > pRefCy ? Math.max(0, pExpBottom + GAP - b.y) : 0;
+                if (dx === 0 && dy === 0) return b;
+                if (!pSnap.has(b.id)) pSnap.set(b.id, { x: b.x, y: b.y });
+                return { ...b, x: b.x + dx, y: b.y + dy };
+              });
+              if (pSnap.size > 0) expansionSnapshotsRef.current.set(parent.id, pSnap);
+            }
           }
         }
 
       } else {
         // ── COLLAPSING ──
-        const shrinkW = block.width - collapsedW; // positive = amount being removed
-        const shrinkH = block.height - collapsedH;
+        // 1. Restore pushed siblings from snapshot (exact reversal)
+        const snapshot = expansionSnapshotsRef.current.get(blockId);
+        blocks = blocks.map(b => {
+          if (b.id === blockId) return { ...b, width: collapsedW, height: collapsedH };
+          const saved = snapshot?.get(b.id);
+          return saved ? { ...b, x: saved.x, y: saved.y } : b;
+        });
+        if (snapshot) expansionSnapshotsRef.current.delete(blockId);
 
-        // 1. Collapse the block back to its card size
-        blocks = blocks.map(b => b.id === blockId ? { ...b, width: collapsedW, height: collapsedH } : b);
-
-        // 2. Pull same-level siblings back toward the pivot
-        shiftSiblings(blockId, block.parentId, -shrinkW, -shrinkH, refCx, refCy);
-
-        // 3. Propagate up: shrink parent to re-fit remaining children
+        // 2. Propagate up: refit parent to its now-smaller children
         if (block.parentId) {
           const parent = blocks.find(b => b.id === block.parentId);
           if (parent) {
             const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
             const pCH = parent.collapsedHeight ?? 56;
-            const allParentChildren = blocks.filter(b => b.parentId === block.parentId);
-            if (allParentChildren.length > 0) {
-              const PADDING = 20;
-              const maxCX = Math.max(...allParentChildren.map(c => c.x + c.width));
-              const maxCY = Math.max(...allParentChildren.map(c => c.y + c.height));
+            const PADDING = 20;
+            const parChildren = blocks.filter(b => b.parentId === block.parentId);
+            if (parChildren.length > 0) {
+              const maxCX = Math.max(...parChildren.map(c => c.x + c.width));
+              const maxCY = Math.max(...parChildren.map(c => c.y + c.height));
               const newPW = Math.max(pCW, maxCX - parent.x + PADDING);
               const newPH = Math.max(pCH, maxCY - parent.y + PADDING);
-              const pdw = newPW - parent.width;
-              const pdh = newPH - parent.height;
-              if (pdw !== 0 || pdh !== 0) {
+              if (newPW < parent.width || newPH < parent.height) {
                 blocks = blocks.map(b => b.id === parent.id ? { ...b, width: newPW, height: newPH } : b);
-                shiftSiblings(parent.id, parent.parentId, pdw, pdh, parent.x + pCW / 2, parent.y + pCH / 2);
+                const pSnap = expansionSnapshotsRef.current.get(parent.id);
+                if (pSnap) {
+                  blocks = blocks.map(b => { const s = pSnap.get(b.id); return s ? { ...b, x: s.x, y: s.y } : b; });
+                  expansionSnapshotsRef.current.delete(parent.id);
+                }
               }
             }
           }

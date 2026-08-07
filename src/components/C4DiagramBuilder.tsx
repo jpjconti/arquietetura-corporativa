@@ -604,72 +604,143 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
     setResizeStart({ w: block.width, h: block.height, mx: coords.x, my: coords.y });
   };
 
-  const expandToFitChildren = useCallback((blockId: string) => {
-    setBlocks(prev => {
-      const block = prev.find(b => b.id === blockId);
-      if (!block) return prev;
-
-      const children = prev.filter(b => b.parentId === blockId);
-      if (children.length === 0) {
-        // No children: expand to a reasonable empty-container size
-        const defaultW = Math.max(block.width, 360);
-        const defaultH = Math.max(block.height, 220);
-        return prev.map(b => b.id === blockId ? { ...b, width: defaultW, height: defaultH } : b);
-      }
-
-      const PADDING = 20;
-      const HEADER = 42;
-
-      const minChildX = Math.min(...children.map(c => c.x));
-      const minChildY = Math.min(...children.map(c => c.y));
-      const maxChildX = Math.max(...children.map(c => c.x + c.width));
-      const maxChildY = Math.max(...children.map(c => c.y + c.height));
-
-      // Where the inner content area of the block starts
-      const innerLeft = block.x + PADDING;
-      const innerTop = block.y + HEADER;
-
-      // How much to shift children so they're inside the parent
-      const offsetX = minChildX < innerLeft ? innerLeft - minChildX : 0;
-      const offsetY = minChildY < innerTop ? innerTop - minChildY : 0;
-
-      // Required parent size to contain all (possibly shifted) children
-      const newWidth = Math.max(block.width, maxChildX + offsetX - block.x + PADDING);
-      const newHeight = Math.max(block.height, maxChildY + offsetY - block.y + PADDING);
-
-      // Collect all descendants recursively so they all shift together
-      const getDesc = (pId: string): string[] => {
-        const ch = prev.filter(b => b.parentId === pId).map(b => b.id);
-        return [...ch, ...ch.flatMap(cId => getDesc(cId))];
-      };
-      const allDescendants = new Set(getDesc(blockId));
-
-      return prev.map(b => {
-        if (b.id === blockId) return { ...b, width: newWidth, height: newHeight };
-        if (allDescendants.has(b.id) && (offsetX > 0 || offsetY > 0)) {
-          return { ...b, x: b.x + offsetX, y: b.y + offsetY };
-        }
-        return b;
-      });
-    });
-  }, []);
-
   const toggleExpand = (blockId: string) => {
     const isCurrentlyExpanded = expandedBlocks.has(blockId);
 
-    if (!isCurrentlyExpanded) {
-      // Expanding: auto-resize parent to fit children
-      expandToFitChildren(blockId);
-    } else {
-      // Collapsing: restore the stored collapsed size
-      setBlocks(prev => {
-        const block = prev.find(b => b.id === blockId);
-        if (!block) return prev;
-        const w = block.collapsedWidth ?? (!block.parentId ? 200 : 160);
-        const h = block.collapsedHeight ?? 56;
-        return prev.map(b => b.id === blockId ? { ...b, width: w, height: h } : b);
-      });
-    }
+    setBlocks(prev => {
+      // Working mutable copy — reassigned via map throughout
+      let blocks = prev.map(b => ({ ...b }));
+
+      // All descendant ids of a given parent
+      const getAllDesc = (pId: string): string[] => {
+        const ch = blocks.filter(b => b.parentId === pId).map(b => b.id);
+        return [...ch, ...ch.flatMap(cId => getAllDesc(cId))];
+      };
+
+      // Push or pull same-level siblings based on a growth delta and a fixed reference center
+      const shiftSiblings = (pivotId: string, pivotParentId: string | undefined, deltaW: number, deltaH: number, refCx: number, refCy: number) => {
+        const desc = new Set(getAllDesc(pivotId));
+        blocks = blocks.map(b => {
+          if (b.id === pivotId || b.parentId !== pivotParentId || desc.has(b.id)) return b;
+          const cx = b.x + b.width / 2;
+          const cy = b.y + b.height / 2;
+          const dx = cx > refCx ? deltaW : 0;
+          const dy = cy > refCy ? deltaH : 0;
+          return dx === 0 && dy === 0 ? b : { ...b, x: b.x + dx, y: b.y + dy };
+        });
+      };
+
+      // Grow a parent block to contain all its current children; returns the delta applied
+      const fitParentToChildren = (parentId: string): { dw: number; dh: number } => {
+        const parent = blocks.find(b => b.id === parentId);
+        if (!parent) return { dw: 0, dh: 0 };
+        const children = blocks.filter(b => b.parentId === parentId);
+        if (children.length === 0) return { dw: 0, dh: 0 };
+        const PADDING = 20;
+        const maxCX = Math.max(...children.map(c => c.x + c.width));
+        const maxCY = Math.max(...children.map(c => c.y + c.height));
+        const newW = Math.max(parent.width, maxCX - parent.x + PADDING);
+        const newH = Math.max(parent.height, maxCY - parent.y + PADDING);
+        const dw = newW - parent.width;
+        const dh = newH - parent.height;
+        if (dw !== 0 || dh !== 0) {
+          blocks = blocks.map(b => b.id === parentId ? { ...b, width: newW, height: newH } : b);
+        }
+        return { dw, dh };
+      };
+
+      const block = blocks.find(b => b.id === blockId);
+      if (!block) return prev;
+
+      const collapsedW = block.collapsedWidth ?? (!block.parentId ? 200 : 160);
+      const collapsedH = block.collapsedHeight ?? 56;
+      // Collapsed center is the fixed pivot for push/pull — same reference on expand AND collapse
+      const refCx = block.x + collapsedW / 2;
+      const refCy = block.y + collapsedH / 2;
+
+      if (!isCurrentlyExpanded) {
+        // ── EXPANDING ──
+        const PADDING = 20, HEADER = 42;
+        const children = blocks.filter(b => b.parentId === blockId);
+        let newW = block.width, newH = block.height;
+        let offX = 0, offY = 0;
+
+        if (children.length > 0) {
+          const minCX = Math.min(...children.map(c => c.x));
+          const minCY = Math.min(...children.map(c => c.y));
+          const maxCX = Math.max(...children.map(c => c.x + c.width));
+          const maxCY = Math.max(...children.map(c => c.y + c.height));
+          offX = minCX < block.x + PADDING ? block.x + PADDING - minCX : 0;
+          offY = minCY < block.y + HEADER ? block.y + HEADER - minCY : 0;
+          newW = Math.max(block.width, maxCX + offX - block.x + PADDING);
+          newH = Math.max(block.height, maxCY + offY - block.y + PADDING);
+        } else {
+          newW = Math.max(block.width, 360);
+          newH = Math.max(block.height, 220);
+        }
+
+        const deltaW = newW - block.width;
+        const deltaH = newH - block.height;
+        const allDesc = new Set(getAllDesc(blockId));
+
+        // 1. Resize the expanding block; shift its descendants inside it
+        blocks = blocks.map(b => {
+          if (b.id === blockId) return { ...b, width: newW, height: newH };
+          if (allDesc.has(b.id) && (offX > 0 || offY > 0)) return { ...b, x: b.x + offX, y: b.y + offY };
+          return b;
+        });
+
+        // 2. Push same-level siblings to make room
+        shiftSiblings(blockId, block.parentId, deltaW, deltaH, refCx, refCy);
+
+        // 3. Propagate up: grow parent if it no longer contains all children
+        if (block.parentId) {
+          const { dw, dh } = fitParentToChildren(block.parentId);
+          if (dw > 0 || dh > 0) {
+            const parent = blocks.find(b => b.id === block.parentId)!;
+            const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
+            const pCH = parent.collapsedHeight ?? 56;
+            shiftSiblings(parent.id, parent.parentId, dw, dh, parent.x + pCW / 2, parent.y + pCH / 2);
+          }
+        }
+
+      } else {
+        // ── COLLAPSING ──
+        const shrinkW = block.width - collapsedW; // positive = amount being removed
+        const shrinkH = block.height - collapsedH;
+
+        // 1. Collapse the block back to its card size
+        blocks = blocks.map(b => b.id === blockId ? { ...b, width: collapsedW, height: collapsedH } : b);
+
+        // 2. Pull same-level siblings back toward the pivot
+        shiftSiblings(blockId, block.parentId, -shrinkW, -shrinkH, refCx, refCy);
+
+        // 3. Propagate up: shrink parent to re-fit remaining children
+        if (block.parentId) {
+          const parent = blocks.find(b => b.id === block.parentId);
+          if (parent) {
+            const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
+            const pCH = parent.collapsedHeight ?? 56;
+            const allParentChildren = blocks.filter(b => b.parentId === block.parentId);
+            if (allParentChildren.length > 0) {
+              const PADDING = 20;
+              const maxCX = Math.max(...allParentChildren.map(c => c.x + c.width));
+              const maxCY = Math.max(...allParentChildren.map(c => c.y + c.height));
+              const newPW = Math.max(pCW, maxCX - parent.x + PADDING);
+              const newPH = Math.max(pCH, maxCY - parent.y + PADDING);
+              const pdw = newPW - parent.width;
+              const pdh = newPH - parent.height;
+              if (pdw !== 0 || pdh !== 0) {
+                blocks = blocks.map(b => b.id === parent.id ? { ...b, width: newPW, height: newPH } : b);
+                shiftSiblings(parent.id, parent.parentId, pdw, pdh, parent.x + pCW / 2, parent.y + pCH / 2);
+              }
+            }
+          }
+        }
+      }
+
+      return blocks;
+    });
 
     setExpandedBlocks(prev => {
       const next = new Set(prev);

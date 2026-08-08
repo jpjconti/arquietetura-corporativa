@@ -256,6 +256,32 @@ export function renderEdgePath(
   };
 }
 
+// Minimum "proposed" collapsed size for Layer-1 (parentless) cards. A collapsed
+// L1 block must stay large enough to show its title, +N badge and 2-line
+// description without clipping text.
+export const L1_MIN_W = 300;
+export const L1_MIN_H = 128;
+
+// Ensure every parentless block has a collapsed ("proposed") size at least as
+// large as the floor, and grow any block currently shown collapsed so its text
+// is never swallowed. Blocks that are expanded (bigger than their collapsed
+// size) are left untouched.
+function normalizeCollapsedSizes(list: C4Block[]): C4Block[] {
+  return list.map(b => {
+    if (b.parentId) return b;
+    const cw = Math.max(b.collapsedWidth ?? b.width, L1_MIN_W);
+    const ch = Math.max(b.collapsedHeight ?? b.height, L1_MIN_H);
+    const isCollapsed = b.width <= cw && b.height <= ch + 4;
+    return {
+      ...b,
+      collapsedWidth: cw,
+      collapsedHeight: ch,
+      width: isCollapsed ? Math.max(b.width, cw) : b.width,
+      height: isCollapsed ? Math.max(b.height, ch) : b.height,
+    };
+  });
+}
+
 function migrateBlocks(oldBlocks: any[]): C4Block[] {
   const newBlocks: C4Block[] = [];
   const processBlock = (b: any, parentId?: string, depth: number = 1, px = 0, py = 0) => {
@@ -271,6 +297,10 @@ function migrateBlocks(oldBlocks: any[]): C4Block[] {
       description: b.description || "",
       type: depth === 1 ? "system" : depth === 2 ? "container" : "component",
       x, y, width: w, height: h,
+      // Remember the authored size as the collapsed ("proposed") size so a
+      // collapse always returns to it instead of shrinking to a tiny card.
+      collapsedWidth: w,
+      collapsedHeight: h,
       color: b.color || (depth === 1 ? "indigo" : depth === 2 ? "sky" : "slate"),
       technology: b.technology || "",
     };
@@ -364,10 +394,10 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
       try {
         const parsed = JSON.parse(initialJsonState);
         if (parsed.blocks) {
-          const flatBlocks = parsed.blocks[0]?.parentId === undefined && parsed.blocks[0]?.subComponents 
-            ? migrateBlocks(parsed.blocks) 
+          const flatBlocks = parsed.blocks[0]?.parentId === undefined && parsed.blocks[0]?.subComponents
+            ? migrateBlocks(parsed.blocks)
             : parsed.blocks;
-          setBlocks(flatBlocks);
+          setBlocks(normalizeCollapsedSizes(flatBlocks));
           if (parsed.connections) setConnections(parsed.connections);
         }
       } catch (e) {
@@ -532,10 +562,12 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
            }
         }
 
-        // Layer 1 blocks (no parent) start collapsed at a compact card size
+        // Layer 1 blocks (no parent) start collapsed at a readable card size.
+        // Respect the drawn ("proposed") size but never shrink below a floor that
+        // fits the title, +N badge and 2-line description without clipping text.
         const isL1 = !parentId;
-        const blockWidth = isL1 ? 200 : previewRect.w;
-        const blockHeight = isL1 ? 56 : previewRect.h;
+        const blockWidth = isL1 ? Math.max(previewRect.w, L1_MIN_W) : previewRect.w;
+        const blockHeight = isL1 ? Math.max(previewRect.h, L1_MIN_H) : previewRect.h;
 
         setBlockForm({
           id: `b_${Date.now()}`,
@@ -620,8 +652,12 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
       const block = blocks.find(b => b.id === blockId);
       if (!block) return prev;
 
-      const collapsedW = block.collapsedWidth ?? (!block.parentId ? 200 : 160);
-      const collapsedH = block.collapsedHeight ?? 56;
+      const collapsedW = !block.parentId
+        ? Math.max(block.collapsedWidth ?? L1_MIN_W, L1_MIN_W)
+        : (block.collapsedWidth ?? 160);
+      const collapsedH = !block.parentId
+        ? Math.max(block.collapsedHeight ?? L1_MIN_H, L1_MIN_H)
+        : (block.collapsedHeight ?? 56);
       const refCx = block.x + collapsedW / 2;
       const refCy = block.y + collapsedH / 2;
 
@@ -683,8 +719,12 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
             if (newPW > parent.width || newPH > parent.height) {
               const pExpRight = parent.x + newPW;
               const pExpBottom = parent.y + newPH;
-              const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
-              const pCH = parent.collapsedHeight ?? 56;
+              const pCW = !parent.parentId
+                ? Math.max(parent.collapsedWidth ?? L1_MIN_W, L1_MIN_W)
+                : (parent.collapsedWidth ?? 160);
+              const pCH = !parent.parentId
+                ? Math.max(parent.collapsedHeight ?? L1_MIN_H, L1_MIN_H)
+                : (parent.collapsedHeight ?? 56);
               const pRefCx = parent.x + pCW / 2;
               const pRefCy = parent.y + pCH / 2;
               const pSnap = expansionSnapshotsRef.current.get(parent.id) ?? new Map<string, { x: number; y: number }>();
@@ -719,8 +759,12 @@ export const C4DiagramBuilder: React.FC<C4DiagramBuilderProps> = ({
         if (block.parentId) {
           const parent = blocks.find(b => b.id === block.parentId);
           if (parent) {
-            const pCW = parent.collapsedWidth ?? (!parent.parentId ? 200 : 160);
-            const pCH = parent.collapsedHeight ?? 56;
+            const pCW = !parent.parentId
+              ? Math.max(parent.collapsedWidth ?? L1_MIN_W, L1_MIN_W)
+              : (parent.collapsedWidth ?? 160);
+            const pCH = !parent.parentId
+              ? Math.max(parent.collapsedHeight ?? L1_MIN_H, L1_MIN_H)
+              : (parent.collapsedHeight ?? 56);
             const PADDING = 20;
             const parChildren = blocks.filter(b => b.parentId === block.parentId);
             if (parChildren.length > 0) {

@@ -34,6 +34,28 @@ function getEdgeIntersection(box: { x: number; y: number; width: number; height:
   return { x: cx + dx * t, y: cy + dy * t };
 }
 
+// Layer-1 (parentless) cards must stay large enough to show their title, +N
+// badge and 2-line description without clipping text. Older saved diagrams may
+// store a tiny collapsed size, so bump any collapsed L1 block up to this floor.
+const L1_MIN_W = 300;
+const L1_MIN_H = 128;
+
+function normalizeCollapsedSizes(list: C4Block[]): C4Block[] {
+  return list.map(b => {
+    if (b.parentId) return b;
+    const cw = Math.max(b.collapsedWidth ?? b.width, L1_MIN_W);
+    const ch = Math.max(b.collapsedHeight ?? b.height, L1_MIN_H);
+    const isCollapsed = b.width <= cw && b.height <= ch + 4;
+    return {
+      ...b,
+      collapsedWidth: cw,
+      collapsedHeight: ch,
+      width: isCollapsed ? Math.max(b.width, cw) : b.width,
+      height: isCollapsed ? Math.max(b.height, ch) : b.height,
+    };
+  });
+}
+
 export const C4DiagramRenderer: React.FC<C4DiagramRendererProps> = ({ blocks, connections }) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -96,9 +118,9 @@ export const C4DiagramRenderer: React.FC<C4DiagramRendererProps> = ({ blocks, co
         }
       };
       blocks.forEach(b => processBlock(b));
-      setFlatBlocks(newBlocks);
+      setFlatBlocks(normalizeCollapsedSizes(newBlocks));
     } else {
-      setFlatBlocks(blocks);
+      setFlatBlocks(normalizeCollapsedSizes(blocks));
     }
   }, [blocks]);
 

@@ -1,0 +1,334 @@
+# Arquitetura E2E como código.
+#
+# Cada bloco (nível 1) tem uma posição `box: [x, y, largura, altura]` no canvas.
+# Dentro de um bloco, os filhos são distribuídos em grade: `cols` no pai,
+# `span` (colunas) e `rows` (linhas) no filho.
+# `group` e `category` ligam a caixa aos ids do portal (Grupo / Categoria);
+# `category` aceita um id ou uma lista. Caixas sem `category` existem só no desenho.
+# Em `relations`, `fromPos`/`toPos` são a posição (0-100) ao longo do lado escolhido.
+
+version: 1
+canvas: { width: 1605, height: 1215 }
+
+blocks:
+  - id: external
+    label: EXTERNAL DOMAINS
+    box: [460, 0, 704, 90]
+    cols: 7
+    children:
+      - { id: ext-bss, label: BSS }
+      - { id: ext-it, label: IT }
+      - { id: ext-cloud, label: CLOUD }
+      - { id: ext-vendors, label: VENDORS }
+      - { id: ext-b2b, label: B2B / B2C }
+      - { id: ext-agro, label: AGRO / IND }
+      - { id: ext-smart, label: SMART CITIES }
+
+  - id: exposed
+    label: EXPOSED & ABSTRACTION
+    group: g_1778270837737_1
+    box: [338, 140, 948, 120]
+    cols: 5
+    children:
+      - { id: api-gateway, label: API GATEWAY, category: c_1778270837737_1, span: 5 }
+      - { id: serverless, label: SERVELESS, category: c_1785793618531 }
+      - { id: event-hub, label: EVENT HUB, category: c_1786304973598_3 }
+      - { id: nef, label: NEF, category: c_1785793627525 }
+      - { id: b2d-sdk, label: B2D/SDK, category: c_1786304973598_4 }
+      - { id: ai-gateway, label: AI GATEWAY, category: c_1786304973598_5 }
+
+  - id: deployment
+    label: AUTOMATED DEPLOYMENT
+    group: g_1778270837738_20
+    box: [40, 300, 175, 330]
+    cols: 1
+    children:
+      - { id: code-repository, label: CODE REPOSITORY, category: c_1778270837738_20 }
+      - { id: pipeline-schedule, label: PIPELINE SCHEDULE, category: c_1778270837738_21 }
+      - { id: image-repository, label: IMAGE REPOSITORY, category: c_1778270837738_25 }
+      - { id: artifact-repository, label: ARTIFACT REPOSITORY, category: c_1778270837738_24 }
+      - { id: documentation-tool, label: DOCUMENTATION TOOL, category: c_1778270837738_23 }
+      - { id: bug-management, label: BUG MANAGEMENT, category: c_1778270837738_22 }
+
+  - id: planning
+    label: AUTOMATED PLANNING & ASSET MANAGEMENT
+    group: g_1786304973599_13
+    box: [250, 300, 520, 150]
+    cols: 3
+    children:
+      - id: planning-planning
+        label: PLANNING
+        cols: 1
+        children:
+          - { id: capacity-planning, label: CAPACITY PLANNING, category: c_1786304973599_13 }
+          - { id: process-order-management, label: PROCESS ORDER MANAGEMENT, category: c_1786304973599_14 }
+      - id: planning-rollout
+        label: ROLLOUT
+        cols: 1
+        children:
+          - { id: site-acquisition, label: SITE ACQUISITION, category: c_1786304973599_19 }
+          - { id: site-build, label: SITE BUILD & ACCEPTANCE, category: c_1786304973599_21 }
+      - id: planning-supply
+        label: SUPPLY CHAIN
+        cols: 1
+        children:
+          - { id: supplier-contract, label: SUPPLIER & CONTRACT MGMT, category: c_1786304973600_22 }
+          - { id: logistics-asset, label: LOGISTICS & ASSET LIFECYCLE, category: c_1786304973600_23 }
+
+  - id: service-provisioning-edge
+    label: SERVICE PROVISIONING & ACTIVATION
+    group: g_1778270837737_2
+    box: [800, 300, 150, 125]
+    cols: 1
+    children:
+      - { id: edge-orchestration, label: EDGE ORCHESTRATION, category: c_1778270837737_5 }
+      - { id: service-closed-loop, label: SERVICE CLOSED LOOP, category: c_1778270837738_9 }
+
+  - id: testing
+    label: AUTOMATED TESTING
+    group: g_1778270837738_26
+    box: [800, 440, 150, 200]
+    cols: 1
+    children:
+      - { id: continuous-testing, label: CONTINUOUS TESTING (CT), category: c_1778270837738_26 }
+      - { id: network-testing, label: NETWORK TESTING, category: c_1778270837738_28 }
+      - { id: service-testing, label: SERVICE TESTING, category: c_1778270837738_29 }
+      - { id: testing-agents, label: AGENTs TESTING }
+      - { id: testing-copilots, label: DOMAIN COPILOTs }
+
+  - id: service-provisioning
+    label: SERVICE PROVISIONING & ACTIVATION
+    group: g_1778270837737_2
+    box: [250, 495, 520, 145]
+    cols: 4
+    children:
+      - id: som
+        label: SOM
+        span: 3
+        rows: 3
+        cols: 3
+        children:
+          - { id: design-service, label: DESIGN SERVICE, category: c_1778270837737_2 }
+          - { id: qualify, label: QUALIFY, category: c_1778270837738_8 }
+          - { id: order-management, label: ORDER MANAGEMENT, category: c_1778270837737_3, rows: 2 }
+          - { id: service-catalog, label: CATALOG, category: c_1778270837738_7 }
+          - { id: service-activation, label: ACTIVATION, category: c_1778270837737_4 }
+      - { id: sp-agents, label: AGENTs DOMAIN }
+      - { id: sp-copilots, label: DOMAIN COPILOTs }
+      - { id: slice-mgmt, label: SLICE MGMT (CSMF/NSMF), category: c_1778270837737_6 }
+
+  - id: network-provisioning
+    label: AUTOMATED NETWORK PROVISIONING & ACTIVATION
+    group: g_1778270837739_63
+    box: [40, 695, 730, 150]
+    cols: 6
+    children:
+      - id: rom
+        label: ROM
+        span: 4
+        rows: 3
+        cols: 4
+        children:
+          - { id: resource-design-tool, label: RESOURCE DESIGN TOOL, category: c_1778270837739_63 }
+          - { id: resource-orchestration, label: RESOURCE ORCHESTRATION, category: c_1778270837739_64 }
+          - { id: resource-provisioning, label: RESOURCE PROVISIONING, category: c_1786304973602_131 }
+          - { id: resource-adapters, label: RESOURCE ADAPTERS, category: [c_1786304973603_208, c_1786304973603_209], rows: 2 }
+          - { id: network-catalog, label: NETWORK CATALOG, category: c_1778270837739_68 }
+          - { id: resource-activation, label: RESOURCE ACTIVATION, category: c_1778270837739_69 }
+          - { id: resource-bootstrap, label: RESOURCE BOOTSTRAP, category: c_1786304973602_132 }
+      - { id: nfv-orchestration, label: NFV ORCHESTRATION, category: [c_1778270837739_65, c_1786304973602_125] }
+      - { id: continuous-delivery, label: CONTINUOUS DELIVERY (CD), category: c_1778270837739_67 }
+      - { id: np-agents, label: AGENTs TESTING }
+      - { id: network-slicing, label: NETWORK SLICING NSSMFs, category: c_1778270837739_66 }
+      - { id: np-copilots, label: DOMAIN COPILOTs }
+
+  - id: optimization
+    label: AUTOMATED OPTIMIZATION
+    group: g_1778270837739_56
+    box: [800, 700, 150, 140]
+    cols: 1
+    children:
+      - { id: non-rt-ric, label: NON-RT-RIC, category: c_1778270837739_56 }
+      - { id: son, label: SON, category: c_1778270837739_57 }
+      - { id: opt-agents, label: AGENTs OPT }
+
+  - id: resource
+    label: AUTOMATED RESOURCE
+    group: g_1786304973603_227
+    box: [40, 895, 910, 320]
+    cols: 5
+    children:
+      - id: domain-fixed
+        label: AUTONOMOUS DOMAIN FIXED
+        cols: 1
+        children:
+          - { id: fixed-controller, label: FIXED CONTROLLER MCP DOMAIN, category: c_1786304973603_218, rows: 2 }
+          - { id: fixed-ems, label: EMS, category: c_1786304973603_228 }
+          - { id: fixed-data-layer, label: DATA LAYER, category: c_1786304973603_229 }
+          - { id: fixed-twin, label: TWIN & CLOSED LOOP DOMAIN, category: c_1786304973603_231 }
+          - { id: fixed-agents, label: AGENTs DOMAIN }
+      - id: domain-ran
+        label: AUTONOMOUS DOMAIN RAN
+        cols: 1
+        children:
+          - { id: ran-controller, label: RAN CONTROLLER MCP DOMAIN, category: c_1786304973603_219 }
+          - { id: near-rt-ric, label: NEAR-RT RIC }
+          - { id: ran-ems, label: EMS, category: c_1786304973603_228 }
+          - { id: ran-data-layer, label: DATA LAYER, category: c_1786304973603_229 }
+          - { id: ran-twin, label: TWIN & CLOSED LOOP DOMAIN, category: c_1786304973603_231 }
+          - { id: ran-agents, label: AGENTs DOMAIN }
+      - id: domain-core
+        label: AUTONOMOUS DOMAIN CORE & PLATAFORMAS
+        cols: 1
+        children:
+          - { id: core-controller, label: CORE / PLATAFORM CONTROLLER MCP DOMAIN, category: c_1786304973603_220, rows: 2 }
+          - { id: core-ems, label: EMS, category: c_1786304973603_228 }
+          - { id: core-data-layer, label: DATA LAYER, category: c_1786304973603_229 }
+          - { id: core-twin, label: TWIN & CLOSED LOOP DOMAIN, category: c_1786304973603_231 }
+          - { id: core-agents, label: AGENTs DOMAIN }
+      - id: domain-transport
+        label: AUTONOMOUS DOMAIN TRANSPORT
+        cols: 1
+        children:
+          - { id: sdn-controllers, label: SDN CONTROLLERs MCP DOMAIN, category: [c_1786304973603_221, c_1786304973603_222, c_1786304973603_223] }
+          - { id: transport-ems, label: EMS, category: c_1786304973603_228 }
+          - { id: transport-data-layer, label: DATA LAYER, category: c_1786304973603_229 }
+          - { id: transport-twin, label: TWIN & CLOSED LOOP DOMAIN, category: c_1786304973603_231 }
+          - { id: transport-agents, label: AGENTs DOMAIN }
+          - { id: transport-copilots, label: DOMAIN COPILOTs }
+      - id: domain-cloud
+        label: AUTONOMOUS DOMAIN CLOUD
+        cols: 1
+        children:
+          - { id: cloud-controllers, label: CLOUD CONTROLLERs MCP DOMAIN, category: c_1786304973603_224 }
+          - { id: cloud-ems, label: EMS, category: c_1786304973603_228 }
+          - { id: cloud-data-layer, label: DATA LAYER, category: c_1786304973603_229 }
+          - { id: cloud-twin, label: TWIN & CLOSED LOOP DOMAIN, category: c_1786304973603_231 }
+          - { id: cloud-agents, label: AGENTs DOMAIN }
+          - { id: cloud-copilots, label: DOMAIN COPILOTs }
+
+  - id: integration
+    label: INTEGRATION LAYER - BUS LAYER
+    group: g_1778270837738_30
+    box: [985, 300, 70, 915]
+    cols: 1
+    children:
+      - { id: data-sources-adapters, label: DATA SOURCE ADAPTERS, category: c_1778270837738_30 }
+      - { id: consumers-adapters, label: CONSUMERS ADAPTERS, category: c_1778270837738_37 }
+
+  - id: data-ai
+    label: AUTOMATED DATA & AI
+    group: g_1778270837738_30
+    box: [1095, 300, 470, 300]
+    cols: 5
+    children:
+      - id: cognitive-orchestration
+        label: COGNITIVE ORCHESTRATION
+        span: 4
+        rows: 3
+        cols: 3
+        children:
+          - { id: agent-orch, label: AGENT ORCH, category: c_1786304973601_63 }
+          - { id: agent-runtime, label: AGENT RUNTIME, category: c_1786304973601_65 }
+          - { id: eval-observ, label: EVAL / OBSERV, category: c_1786304973601_66 }
+          - { id: context-know, label: CONTEXT/KNOW, category: c_1786304973601_64 }
+          - { id: tools-integ, label: TOOLs INTEG }
+          - { id: agent-catalog-gov, label: AGENT & CATALOG GOV, category: c_1786304973601_68, rows: 2 }
+          - { id: mcp-hub, label: MCP HUB INTEGRATION, category: c_1786304973601_67, span: 2 }
+      - { id: federated-digital-twin, label: FEDERATED DIGITAL TWIN, category: c_1786304973601_69, rows: 5 }
+      - id: ai-model-layer
+        label: AI MODEL LAYER
+        span: 4
+        rows: 2
+        cols: 4
+        children:
+          - { id: model-mgmt, label: MGMT, category: c_1786304973601_59 }
+          - { id: model-develop, label: DEVELOP, category: c_1786304973601_60 }
+          - { id: model-evaluat, label: EVALUAT, category: c_1786304973601_61 }
+          - { id: model-catalog-gov, label: MODEL & CATALOG GOV, category: c_1786304973601_62 }
+      - id: data-foundation-layer
+        label: DATA FOUNDATION LAYER
+        span: 5
+        rows: 3
+        cols: 4
+        children:
+          - { id: ingestion, label: INGESTION, category: c_1778270837738_31 }
+          - { id: transform, label: TRANSFORM, category: c_1778270837738_32 }
+          - { id: msg-bus, label: MSG BUS, category: c_1786304973600_53 }
+          - { id: data-catalog-gov, label: DATA & CATALOG GOV, category: c_1786304973600_55, rows: 2 }
+          - { id: storage, label: STORAGE, category: c_1778270837738_33 }
+          - { id: processing, label: PROCESSING, category: c_1786304973600_49 }
+          - { id: data-serving, label: D. SERVING, category: c_1786304973600_54 }
+
+  - id: inventory
+    label: INVENTORY & LIFECYCLE
+    group: g_1778270837738_38
+    box: [1095, 625, 470, 120]
+    cols: 3
+    children:
+      - { id: resources-inventories, label: RESOURCES INVEN, category: c_1778270837738_38 }
+      - { id: discovery, label: DISCOVERY, category: c_1778270837738_39 }
+      - { id: reconciliation, label: RECONCILIATION, category: c_1778270837739_40 }
+      - { id: services-inventories, label: SERVICES INVEN, category: c_1778270837739_41 }
+      - { id: enrichment, label: ENRICHMENT, category: c_1778270837739_42 }
+      - { id: lifecycle, label: LIFECYCLE, category: c_1778270837739_43 }
+
+  - id: assurance
+    label: AUTOMATED ASSURANCE
+    group: g_1778270837739_44
+    box: [1095, 770, 470, 240]
+    cols: 3
+    children:
+      - id: assurance-service
+        label: SERVICE
+        rows: 4
+        cols: 1
+        children:
+          - { id: service-performance, label: PERFORMANCE, category: c_1778270837739_44 }
+          - { id: service-fault, label: FAULT, category: c_1778270837739_45 }
+          - { id: service-quality, label: QUALITY, category: c_1778270837739_48 }
+          - { id: service-usage, label: USAGE, category: c_1778270837739_49 }
+          - { id: service-problem, label: PROBLEM, category: c_1778270837739_52 }
+      - id: assurance-resource
+        label: RESOURCE
+        rows: 4
+        cols: 1
+        children:
+          - { id: resource-performance, label: PERFORMANCE, category: c_1778270837739_46 }
+          - { id: resource-fault, label: FAULT, category: c_1778270837739_47 }
+          - { id: resource-quality, label: QUALITY, category: c_1778270837739_50 }
+          - { id: resource-usage, label: USAGE, category: c_1778270837739_51 }
+          - { id: resource-problem, label: PROBLEM, category: c_1778270837739_54 }
+      - { id: trouble-ticket, label: TROUBLE TICKET MANAGEMENT, category: c_1778270837739_53 }
+      - { id: change-management, label: CHANGE MANAGEMENT, category: c_1778270837739_55 }
+      - { id: assurance-agents, label: AGENTs DOMAIN }
+      - { id: assurance-copilots, label: DOMAIN COPILOTs }
+
+  - id: security
+    label: AUTOMATED SECURITY
+    group: g_1778270837739_58
+    box: [1095, 1035, 470, 130]
+    cols: 4
+    children:
+      - { id: ndr, label: NDR, category: c_1778270837739_58 }
+      - { id: dast, label: DAST, category: c_1778270837739_59 }
+      - { id: sast, label: SAST, category: c_1778270837739_60 }
+      - { id: cnapp, label: CNAPP, category: c_1778270837739_61 }
+      - { id: devsec-pipeline, label: DEVSEC PIPELINE, category: c_1778270837739_62, span: 4 }
+
+relations:
+  - { from: external, to: exposed, fromSide: bottom, toSide: top, label: "TMFs · REST/API" }
+  - { from: exposed, to: deployment, fromSide: left, toSide: top }
+  - { from: exposed, to: service-provisioning, fromSide: bottom, fromPos: 47, toSide: right }
+  - { from: exposed, to: testing, fromSide: bottom, fromPos: 67, toSide: right, label: "TMF 653" }
+  - { from: deployment, to: planning, fromSide: right, fromPos: 23, toSide: left }
+  - { from: planning, to: service-provisioning, fromSide: bottom, toSide: top, label: "TMF 641 / REST API" }
+  - { from: service-provisioning, to: network-provisioning, fromSide: bottom, toSide: top, toPos: 64, label: "ETSI SOL005 · REST/API" }
+  - { from: network-provisioning, to: resource, fromSide: bottom, toSide: top, toPos: 40, label: "NETCONF / REST API / TMFs / O1 e A1 ORAN / RESTCONF / gRPC" }
+  - { from: network-provisioning, to: optimization, fromSide: right, toSide: left }
+  - { from: optimization, to: resource, fromSide: bottom, toSide: top, toPos: 92 }
+  - { from: resource, to: integration, fromSide: right, toSide: left, toPos: 82, both: true }
+  - { from: integration, to: data-ai, fromSide: right, fromPos: 16, toSide: left, both: true, label: "A2A / MCP" }
+  - { from: integration, to: inventory, fromSide: right, fromPos: 42, toSide: left, both: true, label: "TMF 638 / ETL" }
+  - { from: integration, to: assurance, fromSide: right, fromPos: 64, toSide: left, both: true, label: "Kafka / SNMP / REST / TMFs" }
+  - { from: integration, to: security, fromSide: right, fromPos: 87, toSide: left, both: true }

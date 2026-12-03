@@ -363,7 +363,18 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
           </div>
         </div>
 
-        <div className="relative flex-1 min-h-0">
+        <div
+          className="relative flex-1 min-h-0"
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            const id = (e.target as HTMLElement).getAttribute?.("data-id");
+            if (!id || !e2eModel.blocks.some((b) => b.id === id)) return;
+            e.preventDefault();
+            setSelectedBlockId(id);
+            setSelectedLeafId(null);
+            focusBlock(id);
+          }}
+        >
           <ReactFlow
             nodes={nodes}
             edges={edges}

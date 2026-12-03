@@ -68,10 +68,10 @@ const hueOf = (id: string) => e2eModel.blocks.find((b) => b.id === id)?.hue ?? 2
 const FlowEdge: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, markerStart, label, data }) => {
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14 });
   const { hue, active, dimmed, both } = data as { hue: number; active: boolean; dimmed: boolean; both: boolean };
-  const color = `hsl(${hue} 75% 42%)`;
+  const color = active ? `hsl(${hue} 65% 42%)` : "#94a3b8";
   return (
     <g style={{ opacity: dimmed ? 0.12 : 1, transition: "opacity 300ms" }}>
-      <path d={path} fill="none" stroke={color} strokeWidth={active ? 9 : 6} strokeOpacity={active ? 0.22 : 0.1} strokeLinecap="round" />
+      <path d={path} fill="none" stroke={color} strokeWidth={active ? 9 : 6} strokeOpacity={active ? 0.18 : 0} strokeLinecap="round" />
       <BaseEdge
         id={id}
         path={path}
@@ -98,8 +98,8 @@ const FlowEdge: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, targetY,
             className="absolute z-10 pointer-events-none rounded-full bg-white border px-2 py-[2px] text-[8px] font-bold whitespace-nowrap shadow-sm transition-opacity duration-300"
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-              color: `hsl(${hue} 70% 30%)`,
-              borderColor: `hsl(${hue} 60% 80%)`,
+              color: active ? `hsl(${hue} 60% 30%)` : "#475569",
+              borderColor: active ? `hsl(${hue} 50% 78%)` : "#e2e8f0",
               opacity: dimmed ? 0.12 : 1,
             }}
           >
@@ -139,12 +139,12 @@ const Leaf: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
       className={cn(
         "relative min-h-0 min-w-0 overflow-hidden rounded-[5px] border flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200",
         linked
-          ? "bg-[hsl(var(--h)_80%_95%)] border-[hsl(var(--h)_60%_82%)]"
-          : "bg-white/70 border-[hsl(var(--h)_40%_82%)] border-dashed",
+          ? "bg-slate-50 border-slate-200"
+          : "bg-white/70 border-slate-200 border-dashed",
         filtering && tools.length > 0 && "bg-amber-200 border-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]",
         filtering && tools.length === 0 && "opacity-35",
-        selected && "ring-2 ring-[hsl(var(--h)_75%_45%)] ring-offset-1",
-        "hover:bg-[hsl(var(--h)_85%_90%)] hover:shadow-sm"
+        selected && "ring-2 ring-[hsl(var(--h)_55%_50%)] ring-offset-1",
+        "hover:bg-slate-100 hover:border-[hsl(var(--h)_45%_70%)] hover:shadow-sm"
       )}
     >
       {lod >= 1 && (
@@ -153,7 +153,7 @@ const Leaf: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
         </span>
       )}
       {lod === 1 && tools.length > 0 && (
-        <span className="absolute top-[1.5px] right-[1.5px] bg-[hsl(var(--h)_72%_44%)] text-white text-[5px] font-bold leading-none px-[3px] py-[1.5px] rounded-full">
+        <span className="absolute top-[1.5px] right-[1.5px] bg-slate-200 text-slate-700 text-[5px] font-bold leading-none px-[3px] py-[1.5px] rounded-full">
           {tools.length}
         </span>
       )}
@@ -161,7 +161,7 @@ const Leaf: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
         <div className="flex-1 min-h-0 w-full overflow-hidden">
           <div className="flex flex-wrap content-start gap-1 p-1" style={{ transform: "scale(0.3)", transformOrigin: "0 0", width: "333.33%" }}>
             {tools.map((t) => (
-              <span key={t.id} className="px-2 py-0.5 rounded-full bg-white border border-[hsl(var(--h)_55%_78%)] text-[10px] font-semibold text-slate-800 whitespace-nowrap shadow-sm">
+              <span key={t.id} className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-800 whitespace-nowrap shadow-sm">
                 {t.name}
               </span>
             ))}
@@ -183,8 +183,8 @@ const Grid: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
   >
     {(node.children || []).map((child) =>
       child.children ? (
-        <div key={child.id} style={gridSpan(child)} className="min-h-0 min-w-0 flex flex-col rounded-[6px] border border-[hsl(var(--h)_55%_84%)] bg-[hsl(var(--h)_70%_98%)] p-[3px] gap-[2px]">
-          {lod >= 1 && <span className="text-[6.5px] font-bold uppercase leading-none text-[hsl(var(--h)_60%_32%)] truncate">{child.label}</span>}
+        <div key={child.id} style={gridSpan(child)} className="min-h-0 min-w-0 flex flex-col rounded-[6px] border border-slate-200 bg-slate-50/60 p-[3px] gap-[2px]">
+          {lod >= 1 && <span className="text-[6.5px] font-bold uppercase leading-none text-slate-500 truncate">{child.label}</span>}
           <Grid node={child} blockId={blockId} lod={lod} />
         </div>
       ) : (
@@ -209,10 +209,10 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
       style={{ "--h": node.hue ?? 220 } as React.CSSProperties}
       className={cn(
         "relative w-full h-full flex flex-col gap-[4px] p-[6px] rounded-[10px] cursor-pointer overflow-hidden transition-all duration-300",
-        "bg-gradient-to-b from-white to-[hsl(var(--h)_80%_97%)] border border-[hsl(var(--h)_55%_80%)] border-t-[3px] border-t-[hsl(var(--h)_75%_48%)]",
-        "shadow-[0_12px_28px_-12px_hsl(var(--h)_60%_40%/0.45),0_2px_5px_rgba(15,23,42,0.06)]",
-        "hover:shadow-[0_16px_34px_-10px_hsl(var(--h)_65%_40%/0.6),0_2px_5px_rgba(15,23,42,0.08)]",
-        selected && "ring-2 ring-[hsl(var(--h)_75%_48%)] ring-offset-2",
+        "bg-white border border-slate-200 border-t-[3px] border-t-[hsl(var(--h)_50%_58%)]",
+        "shadow-[0_10px_24px_-14px_rgba(15,23,42,0.35),0_1px_3px_rgba(15,23,42,0.06)]",
+        "hover:shadow-[0_14px_30px_-12px_rgba(15,23,42,0.4),0_1px_3px_rgba(15,23,42,0.08)]",
+        selected && "ring-2 ring-[hsl(var(--h)_55%_50%)] ring-offset-2",
         dimmed && "opacity-40 saturate-50"
       )}
     >
@@ -230,10 +230,10 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
         />
       ))}
       <div className={cn("flex items-center gap-[4px] transition-opacity duration-300", lod === 0 && "opacity-0")}>
-        <span className="w-[6px] h-[6px] rounded-full shrink-0 bg-[hsl(var(--h)_75%_48%)]" />
+        <span className="w-[6px] h-[6px] rounded-full shrink-0 bg-[hsl(var(--h)_50%_55%)]" />
         <span className="flex-1 text-[8.5px] font-black uppercase tracking-wide leading-none text-slate-900">{node.label}</span>
         {systemCount > 0 && (
-          <span className="rounded-full bg-[hsl(var(--h)_72%_44%)] text-white text-[7px] font-black leading-none px-[5px] py-[2px]" title={`${systemCount} sistemas`}>
+          <span className="rounded-full bg-slate-100 text-slate-700 text-[7px] font-black leading-none px-[5px] py-[2px]" title={`${systemCount} sistemas`}>
             {systemCount}
           </span>
         )}
@@ -244,14 +244,14 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
       <div
         className={cn(
           "absolute inset-0 flex items-center justify-center p-1 text-center pointer-events-none transition-opacity duration-300",
-          vertical ? "bg-[hsl(var(--h)_80%_97%)]" : "bg-white/55",
+          vertical ? "bg-slate-50" : "bg-white/55",
           lod === 0 ? "opacity-100" : "opacity-0"
         )}
       >
         <div style={vertical ? { writingMode: "vertical-rl", transform: "rotate(180deg)" } : undefined}>
           <div className={cn("font-black uppercase leading-tight tracking-wide text-slate-900", vertical ? "text-[13px]" : "text-[15px]")}>{node.label}</div>
           {!vertical && (
-            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[hsl(var(--h)_72%_44%)] text-white text-[9px] font-bold px-2 py-[2px]">
+            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-600 text-[9px] font-bold px-2 py-[2px]">
               {leaves.length} componentes{systemCount > 0 && ` · ${systemCount} sistemas`}
             </div>
           )}
@@ -354,7 +354,7 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
         const active = !!selectedBlockId && (r.from === selectedBlockId || r.to === selectedBlockId);
         const dimmed = !!selectedBlockId && !active;
         const hue = hueOf(r.from);
-        const marker = { type: MarkerType.ArrowClosed, color: `hsl(${hue} 75% 42%)`, width: 14, height: 14 };
+        const marker = { type: MarkerType.ArrowClosed, color: active ? `hsl(${hue} 65% 42%)` : "#94a3b8", width: 14, height: 14 };
         return {
           id: `r${i}`,
           source: r.from,
@@ -472,13 +472,13 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
           >
             <Background gap={26} size={1.4} color="#cbd5e1" />
             <Controls showInteractive={false} position="top-left" className="!rounded-xl !overflow-hidden !shadow-lg !border !border-slate-200" />
-            <MiniMap pannable zoomable position="bottom-left" nodeColor={(n) => `hsl(${hueOf(n.id)} 75% 70%)`} nodeStrokeColor={(n) => `hsl(${hueOf(n.id)} 75% 45%)`} nodeBorderRadius={8} className="!rounded-xl !overflow-hidden !shadow-lg !border !border-slate-200" />
+            <MiniMap pannable zoomable position="bottom-left" nodeColor={(n) => `hsl(${hueOf(n.id)} 25% 86%)`} nodeStrokeColor={(n) => `hsl(${hueOf(n.id)} 35% 62%)`} nodeBorderRadius={8} className="!rounded-xl !overflow-hidden !shadow-lg !border !border-slate-200" />
           </ReactFlow>
 
           {block && (
             <aside
               style={{ "--h": block.hue ?? 220 } as React.CSSProperties}
-              className="absolute top-3 right-3 bottom-3 w-72 max-w-[80%] bg-white/95 backdrop-blur border border-slate-200 border-t-4 border-t-[hsl(var(--h)_75%_48%)] rounded-2xl shadow-[0_20px_40px_-16px_rgba(15,23,42,0.35)] flex flex-col text-xs overflow-hidden"
+              className="absolute top-3 right-3 bottom-3 w-72 max-w-[80%] bg-white/95 backdrop-blur border border-slate-200 border-t-4 border-t-[hsl(var(--h)_50%_58%)] rounded-2xl shadow-[0_20px_40px_-16px_rgba(15,23,42,0.35)] flex flex-col text-xs overflow-hidden"
             >
               <div className="flex items-start gap-2 p-3 border-b border-slate-100">
                 <div className="min-w-0 flex-1">

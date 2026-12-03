@@ -24,6 +24,7 @@ import { LandscapeData, LandscapeSettings } from "../types";
 import { MermaidViewer } from "./MermaidViewer";
 import { C4DiagramBuilder } from "./C4DiagramBuilder";
 import { C4DiagramRenderer } from "./C4DiagramRenderer";
+import { E2EArchitectureMap } from "./E2EArchitectureMap";
 import { cn } from "../lib/utils";
 
 interface E2EArchitectureViewProps {
@@ -46,6 +47,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
   const { projectName, projectDescription, version, lastUpdated, themeColor, e2eMermaid, e2eDiagramJson, e2eImageUrl, internalStatus } = data.settings;
   const [imageError, setImageError] = React.useState(false);
   const [isC4BuilderOpen, setIsC4BuilderOpen] = React.useState(false);
+  const [showInteractiveMap, setShowInteractiveMap] = React.useState(true);
   
   const parsedDiagram = React.useMemo(() => {
     if (e2eDiagramJson) {
@@ -326,7 +328,25 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
-            {e2eMermaid && hasValidImage && (
+            <div className="flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto justify-center">
+              {[
+                { value: true, label: "Mapa interativo" },
+                { value: false, label: "Diagrama original" },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => setShowInteractiveMap(opt.value)}
+                  className={cn(
+                    "py-1 px-3 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all flex-1 sm:flex-initial text-center",
+                    showInteractiveMap === opt.value ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {!showInteractiveMap && e2eMermaid && hasValidImage && (
               <div className="flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto justify-center">
                 <button
                   type="button"
@@ -365,7 +385,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
                 <span>Editar Diagrama C4</span>
               </button>
 
-              {activeViewTab === "image" && hasValidImage && (
+              {!showInteractiveMap && activeViewTab === "image" && hasValidImage && (
                 <button
                   onClick={() => {
                     setExplodedScale(1.1);
@@ -392,8 +412,10 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
           </div>
         </div>
 
+        {showInteractiveMap && <E2EArchitectureMap data={data} />}
+
         {/* Dynamic Image or Mermaid Diagram */}
-        <div className="relative rounded-2xl bg-white p-0 sm:p-2 md:p-4 flex items-center justify-center border-0 sm:border border-slate-200 overflow-hidden">
+        <div className={cn("relative rounded-2xl bg-white p-0 sm:p-2 md:p-4 flex items-center justify-center border-0 sm:border border-slate-200 overflow-hidden", showInteractiveMap && "hidden")}>
           {activeViewTab === "image" && isImageLoading ? (
             <div className="w-full py-20 px-8 text-center bg-slate-50/50 border border-slate-200 border-dashed rounded-2xl flex flex-col items-center justify-center gap-4 min-h-[300px] select-none">
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500">

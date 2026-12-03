@@ -229,7 +229,7 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
           }}
         />
       ))}
-      <div className={cn("flex items-center gap-[4px] transition-opacity duration-300", lod === 0 && "opacity-0", vertical && "hidden")}>
+      <div className={cn("flex items-center gap-[4px] transition-opacity duration-300", lod === 0 && "opacity-0")}>
         <span className="w-[6px] h-[6px] rounded-full shrink-0 bg-[hsl(var(--h)_75%_48%)]" />
         <span className="flex-1 text-[8.5px] font-black uppercase tracking-wide leading-none text-slate-900">{node.label}</span>
         {systemCount > 0 && (
@@ -238,14 +238,14 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
           </span>
         )}
       </div>
-      <div className={cn("flex flex-1 min-h-0 min-w-0 transition-opacity duration-300", lod === 0 && "pointer-events-none opacity-80", vertical && "opacity-0")}>
+      <div className={cn("flex flex-1 min-h-0 min-w-0 transition-opacity duration-300", lod === 0 && "pointer-events-none opacity-80", lod === 0 && vertical && "opacity-0")}>
         <Grid node={node} blockId={node.id} lod={lod} />
       </div>
       <div
         className={cn(
           "absolute inset-0 flex items-center justify-center p-1 text-center pointer-events-none transition-opacity duration-300",
           vertical ? "bg-[hsl(var(--h)_80%_97%)]" : "bg-white/55",
-          lod === 0 || vertical ? "opacity-100" : "opacity-0"
+          lod === 0 ? "opacity-100" : "opacity-0"
         )}
       >
         <div style={vertical ? { writingMode: "vertical-rl", transform: "rotate(180deg)" } : undefined}>

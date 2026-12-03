@@ -415,7 +415,7 @@ export const E2EArchitectureView: React.FC<E2EArchitectureViewProps> = ({
         {showInteractiveMap && <E2EArchitectureMap data={data} />}
 
         {/* Dynamic Image or Mermaid Diagram */}
-        <div className={cn(showInteractiveMap && "hidden", "relative rounded-2xl bg-white p-0 sm:p-2 md:p-4 flex items-center justify-center border-0 sm:border border-slate-200 overflow-hidden")}>
+        <div className={cn("relative rounded-2xl bg-white p-0 sm:p-2 md:p-4 flex items-center justify-center border-0 sm:border border-slate-200 overflow-hidden", showInteractiveMap && "hidden")}>
           {activeViewTab === "image" && isImageLoading ? (
             <div className="w-full py-20 px-8 text-center bg-slate-50/50 border border-slate-200 border-dashed rounded-2xl flex flex-col items-center justify-center gap-4 min-h-[300px] select-none">
               <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500">

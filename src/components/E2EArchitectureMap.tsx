@@ -394,8 +394,8 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
             }}
           >
             <Background gap={24} color="#e2e8f0" />
-            <Controls showInteractive={false} />
-            <MiniMap pannable zoomable nodeColor="#c6d6ec" nodeStrokeColor="#475569" />
+            <Controls showInteractive={false} position="top-left" />
+            <MiniMap pannable zoomable position="bottom-left" nodeColor="#c6d6ec" nodeStrokeColor="#475569" />
           </ReactFlow>
 
           {block && (

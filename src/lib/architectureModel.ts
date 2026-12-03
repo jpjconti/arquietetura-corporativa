@@ -14,6 +14,7 @@ export interface ArchNode {
   group?: string;
   category?: string | string[];
   box?: [number, number, number, number];
+  hue?: number;
   cols?: number;
   span?: number;
   rows?: number;

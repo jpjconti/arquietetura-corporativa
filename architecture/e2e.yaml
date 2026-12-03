@@ -4,6 +4,7 @@
 # Dentro de um bloco, os filhos são distribuídos em grade: `cols` no pai,
 # `span` (colunas) e `rows` (linhas) no filho.
 # `group` e `category` ligam a caixa aos ids do portal (Grupo / Categoria);
+# `hue` (0-360) é a matiz da cor do bloco no mapa.
 # `category` aceita um id ou uma lista. Caixas sem `category` existem só no desenho.
 # Em `relations`, `fromPos`/`toPos` são a posição (0-100) ao longo do lado escolhido.
 
@@ -12,6 +13,7 @@ canvas: { width: 1605, height: 1215 }
 
 blocks:
   - id: external
+    hue: 215
     label: EXTERNAL DOMAINS
     box: [460, 0, 704, 90]
     cols: 7
@@ -25,6 +27,7 @@ blocks:
       - { id: ext-smart, label: SMART CITIES }
 
   - id: exposed
+    hue: 190
     label: EXPOSED & ABSTRACTION
     group: g_1778270837737_1
     box: [338, 140, 948, 120]
@@ -38,6 +41,7 @@ blocks:
       - { id: ai-gateway, label: AI GATEWAY, category: c_1786304973598_5 }
 
   - id: deployment
+    hue: 265
     label: AUTOMATED DEPLOYMENT
     group: g_1778270837738_20
     box: [40, 300, 175, 330]
@@ -51,6 +55,7 @@ blocks:
       - { id: bug-management, label: BUG MANAGEMENT, category: c_1778270837738_22 }
 
   - id: planning
+    hue: 160
     label: AUTOMATED PLANNING & ASSET MANAGEMENT
     group: g_1786304973599_13
     box: [250, 300, 520, 150]
@@ -76,6 +81,7 @@ blocks:
           - { id: logistics-asset, label: LOGISTICS & ASSET LIFECYCLE, category: c_1786304973600_23 }
 
   - id: service-provisioning-edge
+    hue: 35
     label: SERVICE PROVISIONING & ACTIVATION
     group: g_1778270837737_2
     box: [800, 300, 150, 125]
@@ -85,6 +91,7 @@ blocks:
       - { id: service-closed-loop, label: SERVICE CLOSED LOOP, category: c_1778270837738_9 }
 
   - id: testing
+    hue: 330
     label: AUTOMATED TESTING
     group: g_1778270837738_26
     box: [800, 440, 150, 200]
@@ -97,6 +104,7 @@ blocks:
       - { id: testing-copilots, label: DOMAIN COPILOTs }
 
   - id: service-provisioning
+    hue: 35
     label: SERVICE PROVISIONING & ACTIVATION
     group: g_1778270837737_2
     box: [250, 495, 520, 145]
@@ -118,6 +126,7 @@ blocks:
       - { id: slice-mgmt, label: SLICE MGMT (CSMF/NSMF), category: c_1778270837737_6 }
 
   - id: network-provisioning
+    hue: 210
     label: AUTOMATED NETWORK PROVISIONING & ACTIVATION
     group: g_1778270837739_63
     box: [40, 695, 730, 150]
@@ -143,6 +152,7 @@ blocks:
       - { id: np-copilots, label: DOMAIN COPILOTs }
 
   - id: optimization
+    hue: 285
     label: AUTOMATED OPTIMIZATION
     group: g_1778270837739_56
     box: [800, 700, 150, 140]
@@ -153,6 +163,7 @@ blocks:
       - { id: opt-agents, label: AGENTs OPT }
 
   - id: resource
+    hue: 230
     label: AUTOMATED RESOURCE
     group: g_1786304973603_227
     box: [40, 895, 910, 320]
@@ -208,6 +219,7 @@ blocks:
           - { id: cloud-copilots, label: DOMAIN COPILOTs }
 
   - id: integration
+    hue: 45
     label: INTEGRATION LAYER - BUS LAYER
     group: g_1778270837738_30
     box: [985, 300, 70, 915]
@@ -217,6 +229,7 @@ blocks:
       - { id: consumers-adapters, label: CONSUMERS ADAPTERS, category: c_1778270837738_37 }
 
   - id: data-ai
+    hue: 275
     label: AUTOMATED DATA & AI
     group: g_1778270837738_30
     box: [1095, 300, 470, 300]
@@ -261,6 +274,7 @@ blocks:
           - { id: data-serving, label: D. SERVING, category: c_1786304973600_54 }
 
   - id: inventory
+    hue: 175
     label: INVENTORY & LIFECYCLE
     group: g_1778270837738_38
     box: [1095, 625, 470, 120]
@@ -274,6 +288,7 @@ blocks:
       - { id: lifecycle, label: LIFECYCLE, category: c_1778270837739_43 }
 
   - id: assurance
+    hue: 350
     label: AUTOMATED ASSURANCE
     group: g_1778270837739_44
     box: [1095, 770, 470, 240]
@@ -305,6 +320,7 @@ blocks:
       - { id: assurance-copilots, label: DOMAIN COPILOTs }
 
   - id: security
+    hue: 15
     label: AUTOMATED SECURITY
     group: g_1778270837739_58
     box: [1095, 1035, 470, 130]

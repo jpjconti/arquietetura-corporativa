@@ -6,7 +6,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   Background,
+  BaseEdge,
   Controls,
+  EdgeLabelRenderer,
+  EdgeProps,
+  getSmoothStepPath,
   Handle,
   MarkerType,
   MiniMap,
@@ -59,6 +63,56 @@ e2eModel.relations.forEach((r, i) => {
 const blockOfLeaf: Record<string, string> = {};
 e2eModel.blocks.forEach((b) => leavesOf(b).forEach((l) => (blockOfLeaf[l.id] = b.id)));
 
+const hueOf = (id: string) => e2eModel.blocks.find((b) => b.id === id)?.hue ?? 220;
+
+const FlowEdge: React.FC<EdgeProps> = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, markerStart, label, data }) => {
+  const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14 });
+  const { hue, active, dimmed, both } = data as { hue: number; active: boolean; dimmed: boolean; both: boolean };
+  const color = `hsl(${hue} 75% 42%)`;
+  return (
+    <g style={{ opacity: dimmed ? 0.12 : 1, transition: "opacity 300ms" }}>
+      <path d={path} fill="none" stroke={color} strokeWidth={active ? 9 : 6} strokeOpacity={active ? 0.22 : 0.1} strokeLinecap="round" />
+      <BaseEdge
+        id={id}
+        path={path}
+        markerEnd={markerEnd}
+        markerStart={markerStart}
+        style={{ stroke: color, strokeWidth: active ? 2.2 : 1.4, strokeDasharray: "6 5" }}
+      />
+      {[0, 0.5].map((offset) => (
+        <circle key={offset} r={active ? 3.2 : 2.4} fill={color}>
+          <animateMotion
+            dur={active ? "2.2s" : "4.5s"}
+            begin={`-${offset * (active ? 2.2 : 4.5)}s`}
+            repeatCount="indefinite"
+            path={path}
+            keyPoints={both && offset ? "1;0" : "0;1"}
+            keyTimes="0;1"
+            calcMode="linear"
+          />
+        </circle>
+      ))}
+      {label && (
+        <EdgeLabelRenderer>
+          <div
+            className="absolute z-10 pointer-events-none rounded-full bg-white border px-2 py-[2px] text-[8px] font-bold whitespace-nowrap shadow-sm transition-opacity duration-300"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              color: `hsl(${hue} 70% 30%)`,
+              borderColor: `hsl(${hue} 60% 80%)`,
+              opacity: dimmed ? 0.12 : 1,
+            }}
+          >
+            {label}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </g>
+  );
+};
+
+const edgeTypes = { flow: FlowEdge };
+
 const gridSpan = (n: ArchNode): React.CSSProperties => ({
   gridColumn: n.span ? `span ${n.span}` : undefined,
   gridRow: n.rows ? `span ${n.rows}` : undefined,
@@ -83,21 +137,23 @@ const Leaf: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
         ctx.selectLeaf(blockId, node.id, e.currentTarget);
       }}
       className={cn(
-        "relative min-h-0 min-w-0 overflow-hidden border flex flex-col items-center justify-center text-center cursor-pointer transition-colors",
-        linked ? "bg-[#c6d6ec] border-slate-600" : "bg-slate-100 border-slate-400 border-dashed",
-        filtering && tools.length > 0 && "bg-amber-300 border-amber-700",
-        filtering && tools.length === 0 && "opacity-40",
-        selected && "ring-2 ring-indigo-600 ring-offset-1",
-        "hover:brightness-95"
+        "relative min-h-0 min-w-0 overflow-hidden rounded-[5px] border flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200",
+        linked
+          ? "bg-[hsl(var(--h)_80%_95%)] border-[hsl(var(--h)_60%_82%)]"
+          : "bg-white/70 border-[hsl(var(--h)_40%_82%)] border-dashed",
+        filtering && tools.length > 0 && "bg-amber-200 border-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]",
+        filtering && tools.length === 0 && "opacity-35",
+        selected && "ring-2 ring-[hsl(var(--h)_75%_45%)] ring-offset-1",
+        "hover:bg-[hsl(var(--h)_85%_90%)] hover:shadow-sm"
       )}
     >
       {lod >= 1 && (
-        <span className={cn("px-0.5 font-bold uppercase leading-[1.1] text-slate-900", lod === 2 && tools.length > 0 ? "text-[5px] pt-px" : "text-[7.5px]")}>
+        <span className={cn("px-0.5 font-bold uppercase leading-[1.1] text-slate-800", lod === 2 && tools.length > 0 ? "text-[5px] pt-px" : "text-[7.5px]")}>
           {node.label}
         </span>
       )}
       {lod === 1 && tools.length > 0 && (
-        <span className="absolute top-0 right-0 bg-indigo-600 text-white text-[5px] font-bold leading-none px-[2px] py-[1px] rounded-bl">
+        <span className="absolute top-[1.5px] right-[1.5px] bg-[hsl(var(--h)_72%_44%)] text-white text-[5px] font-bold leading-none px-[3px] py-[1.5px] rounded-full">
           {tools.length}
         </span>
       )}
@@ -105,7 +161,7 @@ const Leaf: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
         <div className="flex-1 min-h-0 w-full overflow-hidden">
           <div className="flex flex-wrap content-start gap-1 p-1" style={{ transform: "scale(0.3)", transformOrigin: "0 0", width: "333.33%" }}>
             {tools.map((t) => (
-              <span key={t.id} className="px-1.5 py-0.5 rounded bg-white border border-slate-400 text-[10px] font-semibold text-slate-800 whitespace-nowrap">
+              <span key={t.id} className="px-2 py-0.5 rounded-full bg-white border border-[hsl(var(--h)_55%_78%)] text-[10px] font-semibold text-slate-800 whitespace-nowrap shadow-sm">
                 {t.name}
               </span>
             ))}
@@ -127,8 +183,8 @@ const Grid: React.FC<{ node: ArchNode; blockId: string; lod: number }> = ({ node
   >
     {(node.children || []).map((child) =>
       child.children ? (
-        <div key={child.id} style={gridSpan(child)} className="min-h-0 min-w-0 flex flex-col border border-dashed border-slate-500 p-[3px] gap-[2px]">
-          {lod >= 1 && <span className="text-[6.5px] font-semibold uppercase leading-none text-slate-700 truncate">{child.label}</span>}
+        <div key={child.id} style={gridSpan(child)} className="min-h-0 min-w-0 flex flex-col rounded-[6px] border border-[hsl(var(--h)_55%_84%)] bg-[hsl(var(--h)_70%_98%)] p-[3px] gap-[2px]">
+          {lod >= 1 && <span className="text-[6.5px] font-bold uppercase leading-none text-[hsl(var(--h)_60%_32%)] truncate">{child.label}</span>}
           <Grid node={child} blockId={blockId} lod={lod} />
         </div>
       ) : (
@@ -147,11 +203,17 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
   const [, , w, h] = node.box!;
   const vertical = w * 4 < h;
   const selected = ctx.selectedBlockId === node.id;
+  const dimmed = !!ctx.selectedBlockId && !selected;
   return (
     <div
+      style={{ "--h": node.hue ?? 220 } as React.CSSProperties}
       className={cn(
-        "relative w-full h-full flex flex-col gap-[3px] p-[5px] bg-white border border-slate-700 cursor-pointer",
-        selected && "ring-2 ring-indigo-500"
+        "relative w-full h-full flex flex-col gap-[4px] p-[6px] rounded-[10px] cursor-pointer overflow-hidden transition-all duration-300",
+        "bg-gradient-to-b from-white to-[hsl(var(--h)_80%_97%)] border border-[hsl(var(--h)_55%_80%)] border-t-[3px] border-t-[hsl(var(--h)_75%_48%)]",
+        "shadow-[0_12px_28px_-12px_hsl(var(--h)_60%_40%/0.45),0_2px_5px_rgba(15,23,42,0.06)]",
+        "hover:shadow-[0_16px_34px_-10px_hsl(var(--h)_65%_40%/0.6),0_2px_5px_rgba(15,23,42,0.08)]",
+        selected && "ring-2 ring-[hsl(var(--h)_75%_48%)] ring-offset-2",
+        dimmed && "opacity-40 saturate-50"
       )}
     >
       {(anchorsByBlock[node.id] || []).map((a) => (
@@ -167,20 +229,34 @@ const BlockNode: React.FC<{ data: { node: ArchNode } }> = ({ data }) => {
           }}
         />
       ))}
-      {lod >= 1 && <span className="text-[8.5px] font-black uppercase leading-none text-slate-900">{node.label}</span>}
-      <div className={cn("flex flex-1 min-h-0 min-w-0", lod === 0 && "pointer-events-none")}>
+      <div className={cn("flex items-center gap-[4px] transition-opacity duration-300", lod === 0 && "opacity-0", vertical && "hidden")}>
+        <span className="w-[6px] h-[6px] rounded-full shrink-0 bg-[hsl(var(--h)_75%_48%)]" />
+        <span className="flex-1 text-[8.5px] font-black uppercase tracking-wide leading-none text-slate-900">{node.label}</span>
+        {systemCount > 0 && (
+          <span className="rounded-full bg-[hsl(var(--h)_72%_44%)] text-white text-[7px] font-black leading-none px-[5px] py-[2px]" title={`${systemCount} sistemas`}>
+            {systemCount}
+          </span>
+        )}
+      </div>
+      <div className={cn("flex flex-1 min-h-0 min-w-0 transition-opacity duration-300", lod === 0 && "pointer-events-none opacity-80", vertical && "opacity-0")}>
         <Grid node={node} blockId={node.id} lod={lod} />
       </div>
-      {lod === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/75 p-1 text-center pointer-events-none">
-          <div style={vertical ? { writingMode: "vertical-rl", transform: "rotate(180deg)" } : undefined}>
-            <div className="text-[15px] font-black uppercase leading-tight text-slate-900">{node.label}</div>
-            <div className="text-[10px] font-semibold text-slate-600 mt-1">
+      <div
+        className={cn(
+          "absolute inset-0 flex items-center justify-center p-1 text-center pointer-events-none transition-opacity duration-300",
+          vertical ? "bg-[hsl(var(--h)_80%_97%)]" : "bg-white/55",
+          lod === 0 || vertical ? "opacity-100" : "opacity-0"
+        )}
+      >
+        <div style={vertical ? { writingMode: "vertical-rl", transform: "rotate(180deg)" } : undefined}>
+          <div className={cn("font-black uppercase leading-tight tracking-wide text-slate-900", vertical ? "text-[13px]" : "text-[15px]")}>{node.label}</div>
+          {!vertical && (
+            <div className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[hsl(var(--h)_72%_44%)] text-white text-[9px] font-bold px-2 py-[2px]">
               {leaves.length} componentes{systemCount > 0 && ` · ${systemCount} sistemas`}
             </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };
@@ -277,23 +353,19 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
       e2eModel.relations.map((r, i) => {
         const active = !!selectedBlockId && (r.from === selectedBlockId || r.to === selectedBlockId);
         const dimmed = !!selectedBlockId && !active;
-        const color = active ? "#4f46e5" : "#334155";
-        const marker = { type: MarkerType.ArrowClosed, color, width: 14, height: 14 };
+        const hue = hueOf(r.from);
+        const marker = { type: MarkerType.ArrowClosed, color: `hsl(${hue} 75% 42%)`, width: 14, height: 14 };
         return {
           id: `r${i}`,
           source: r.from,
           target: r.to,
           sourceHandle: `s${i}`,
           targetHandle: `t${i}`,
-          type: "smoothstep",
+          type: "flow",
           label: r.label,
-          animated: active,
           markerEnd: marker,
           markerStart: r.both ? marker : undefined,
-          style: { stroke: color, strokeWidth: active ? 2 : 1.2, opacity: dimmed ? 0.2 : 1 },
-          labelStyle: { fontSize: 8, fontWeight: 600, fill: color, opacity: dimmed ? 0.2 : 1 },
-          labelBgStyle: { fill: "#f8fafc", fillOpacity: 0.9 },
-          labelBgPadding: [3, 2] as [number, number],
+          data: { hue, active, dimmed, both: !!r.both },
         };
       }),
     [selectedBlockId]
@@ -313,8 +385,8 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
 
   return (
     <MapContext.Provider value={ctx}>
-      <div className={cn("flex flex-col bg-slate-50 w-full", fullscreen ? "fixed inset-0 z-[60]" : "relative h-[72vh] min-h-[480px] rounded-xl border border-slate-200 overflow-hidden")}>
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-white border-b border-slate-200 text-xs">
+      <div className={cn("flex flex-col bg-gradient-to-br from-[#f6f8fc] to-[#e9eef8] w-full", fullscreen ? "fixed inset-0 z-[60]" : "relative h-[72vh] min-h-[480px] rounded-2xl border border-slate-200 overflow-hidden shadow-sm")}>
+        <div className="relative z-10 flex flex-wrap items-center gap-2 mx-3 mt-3 px-4 py-2 rounded-2xl bg-white/90 backdrop-blur border border-slate-200 shadow-[0_8px_20px_-10px_rgba(15,23,42,0.3)] text-xs">
           <nav className="flex items-center gap-1 font-bold text-slate-600 min-w-0">
             <button onClick={goHome} className="hover:text-indigo-600">E2E</button>
             {block && (
@@ -342,17 +414,21 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
             Scroll: zoom · Arrastar: mover · Clique: focar · Duplo clique: aproximar · Esc: voltar
           </span>
           <div className="ml-auto flex items-center gap-2">
-            <select
-              value={tagId}
-              onChange={(e) => setTagId(e.target.value)}
-              className="border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 bg-white"
-              title="Destacar caixas com sistemas desta classificação"
-            >
-              <option value="">Todas as classificações</option>
-              {data.tags.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
+            <div className="flex flex-wrap justify-end items-center gap-1" title="Destacar caixas com sistemas desta classificação">
+              {[{ id: "", name: "Todas" }, ...data.tags].map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setTagId(t.id)}
+                  aria-pressed={tagId === t.id}
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors",
+                    tagId === t.id ? "bg-blue-600 text-white shadow" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  )}
+                >
+                  {t.name}
+                </button>
               ))}
-            </select>
+            </div>
             <button
               onClick={() => setFullscreen((f) => !f)}
               className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -380,6 +456,7 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
             edges={edges}
             onNodesChange={onNodesChange}
             nodeTypes={nodeTypes as any}
+            edgeTypes={edgeTypes as any}
             fitView
             minZoom={0.2}
             maxZoom={8}
@@ -393,13 +470,16 @@ const MapInner: React.FC<{ data: LandscapeData }> = ({ data }) => {
               focusBlock(n.id);
             }}
           >
-            <Background gap={24} color="#e2e8f0" />
-            <Controls showInteractive={false} position="top-left" />
-            <MiniMap pannable zoomable position="bottom-left" nodeColor="#c6d6ec" nodeStrokeColor="#475569" />
+            <Background gap={26} size={1.4} color="#cbd5e1" />
+            <Controls showInteractive={false} position="top-left" className="!rounded-xl !overflow-hidden !shadow-lg !border !border-slate-200" />
+            <MiniMap pannable zoomable position="bottom-left" nodeColor={(n) => `hsl(${hueOf(n.id)} 75% 70%)`} nodeStrokeColor={(n) => `hsl(${hueOf(n.id)} 75% 45%)`} nodeBorderRadius={8} className="!rounded-xl !overflow-hidden !shadow-lg !border !border-slate-200" />
           </ReactFlow>
 
           {block && (
-            <aside className="absolute top-2 right-2 bottom-2 w-72 max-w-[80%] bg-white border border-slate-200 rounded-xl shadow-lg flex flex-col text-xs overflow-hidden">
+            <aside
+              style={{ "--h": block.hue ?? 220 } as React.CSSProperties}
+              className="absolute top-3 right-3 bottom-3 w-72 max-w-[80%] bg-white/95 backdrop-blur border border-slate-200 border-t-4 border-t-[hsl(var(--h)_75%_48%)] rounded-2xl shadow-[0_20px_40px_-16px_rgba(15,23,42,0.35)] flex flex-col text-xs overflow-hidden"
+            >
               <div className="flex items-start gap-2 p-3 border-b border-slate-100">
                 <div className="min-w-0 flex-1">
                   <div className="text-[9px] font-black uppercase tracking-widest text-slate-400">{leaf ? "Componente" : "Camada"}</div>
